@@ -52,6 +52,7 @@ app/unknown_faces/
 # Scanner process state
 .scanner.lock
 *.pid
+app/.employees.json.*.tmp
 
 # Downloaded models, numerical arrays, and archives
 app/models/*
