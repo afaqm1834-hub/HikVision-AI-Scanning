@@ -53,6 +53,8 @@ app/unknown_faces/
 .scanner.lock
 *.pid
 app/.employees.json.*.tmp
+app/.enrollment-sync.json
+app/..enrollment-sync.json.*.tmp
 
 # Downloaded models, numerical arrays, and archives
 app/models/*

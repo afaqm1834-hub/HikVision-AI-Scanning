@@ -83,6 +83,8 @@ class AudioConfig:
     enabled: bool
     success_sound_path: str
     volume: float
+    success_sound_enabled: bool = False
+    birthday_sound_path: str = "audio/birthday.mp3"
 
 
 @dataclass(frozen=True)

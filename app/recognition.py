@@ -324,6 +324,8 @@ class FaceRecognitionEngine:
         runtime_config: RuntimeConfig,
         employees_path: str | Path,
         logger: logging.Logger,
+        *,
+        load_employees: bool = True,
     ) -> None:
         self.recognition_config = recognition_config
         self.runtime_config = runtime_config
@@ -349,7 +351,7 @@ class FaceRecognitionEngine:
             ),
             providers=self.runtime_config.providers,
         )
-        self.employees = self._load_employees(self.employees_path)
+        self.employees = self._load_employees(self.employees_path) if load_employees else []
 
     def _load_employees(self, employees_path: str | Path) -> list[EmployeeRecord]:
         path = Path(employees_path)

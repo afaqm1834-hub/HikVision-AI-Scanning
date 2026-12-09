@@ -5,6 +5,7 @@ import json
 import logging
 import time
 from datetime import datetime, timezone
+from http.client import HTTPException
 from pathlib import Path
 from urllib import error, request
 
@@ -51,15 +52,17 @@ class AttendanceApiClient:
             self.logger.exception("mobile_photo_download_failed request_id=%s", request_id)
             return None
 
-    def send_attendance(self, employee_id: int, camera_id: str) -> bool:
+    def send_attendance(self, employee_id: int, camera_id: str, face_image_base64: str | None = None) -> dict | None:
         payload = {
             "employee_id": employee_id,
             "camera_id": camera_id,
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            "capture_image_base64": face_image_base64,
         }
         return self._post_json(
             path=self.config.attendance_path,
             payload=payload,
+            include_response=True,
             success_log=(
                 "attendance_posted employee_id=%s camera_id=%s status=%s",
                 employee_id,
@@ -102,7 +105,7 @@ class AttendanceApiClient:
                 "unknown_person_post_failed camera_id=%s",
                 camera_id,
             ),
-        )
+        ) is not None
 
     def fetch_unknown_persons_sync(self) -> dict | None:
         return self._get_json(
@@ -129,7 +132,7 @@ class AttendanceApiClient:
             payload=payload,
             success_log=("enrollment_sync_reported status=%s results=%s", len(results)),
             failure_log_prefix=("enrollment_sync_report_failed results=%s", len(results)),
-        )
+        ) is not None
 
     def download_file(self, url: str, destination: Path) -> bool:
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -171,7 +174,8 @@ class AttendanceApiClient:
         payload: dict,
         success_log: tuple,
         failure_log_prefix: tuple,
-    ) -> bool:
+        include_response: bool = False,
+    ) -> dict | None:
         encoded_payload = json.dumps(payload).encode("utf-8")
         url = f"{self.config.base_url.rstrip('/')}{path}"
 
@@ -191,7 +195,15 @@ class AttendanceApiClient:
                     status = getattr(response, "status", 200)
                     if 200 <= status < 300:
                         self.logger.info(success_log[0], *success_log[1:], status)
-                        return True
+                        if not include_response:
+                            return {}
+                        try:
+                            data = json.loads(response.read(131072))
+                            return data if isinstance(data, dict) else {}
+                        except (ValueError, OSError, HTTPException):
+                            # A successful punch must not be retried because its playback metadata was unreadable.
+                            self.logger.warning("attendance_response_unavailable")
+                            return {}
 
                     body = response.read().decode("utf-8", errors="replace")
                     self.logger.warning(
@@ -226,4 +238,4 @@ class AttendanceApiClient:
         if last_error is not None:
             self.logger.error("%s exhausted_error=%s", failure_log_prefix[0], last_error)
 
-        return False
+        return None

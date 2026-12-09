@@ -69,8 +69,11 @@ class CameraWorker:
             logger=self.logger,
         )
         self.api_client = AttendanceApiClient(config=self.config.api, logger=self.logger)
+        audio_paths = {"birthday": self.app_dir.parent / self.config.audio.birthday_sound_path}
+        if self.config.audio.success_sound_enabled:
+            audio_paths["success"] = self.app_dir.parent / self.config.audio.success_sound_path
         self.audio_player = AudioPlayer(
-            audio_path=self.app_dir.parent / self.config.audio.success_sound_path,
+            audio_paths=audio_paths,
             enabled=self.config.audio.enabled,
             volume=self.config.audio.volume,
             logger=self.logger,
@@ -173,13 +176,19 @@ class CameraWorker:
             )
 
             if confirmed and self._can_emit_event(result.employee_id):
-                sent = self.api_client.send_attendance(
+                face_image_base64 = self._attendance_face_base64(face, frame)
+                attendance = self.api_client.send_attendance(
                     employee_id=result.employee_id,
                     camera_id=self.camera.id,
+                    face_image_base64=face_image_base64,
                 )
-                if sent:
+                if attendance is not None:
                     state.emitted_employee_id = result.employee_id
-                    self.audio_player.play()
+                    if attendance.get("attendance_created") is True:
+                        if attendance.get("birthday") is True:
+                            self.audio_player.play("birthday")
+                        elif attendance.get("punch_type") == "IN" and self.config.audio.success_sound_enabled:
+                            self.audio_player.play("success")
         else:
             state.recent_ids.clear()
             unknown_candidate = (
@@ -250,6 +259,19 @@ class CameraWorker:
         filename = self.unknown_faces_dir / f"{self.camera.id}_{timestamp}.jpg"
         cv2.imwrite(str(filename), crop)
         return filename
+
+    def _attendance_face_base64(self, face: dict, frame: np.ndarray) -> str | None:
+        """Send the confirmed face crop with the event; never keep it locally."""
+        bbox = np.asarray(face["bbox"], dtype=np.int32)
+        left, top, right, bottom = bbox.tolist()
+        crop = frame[max(0, top):max(0, bottom), max(0, left):max(0, right)]
+        if crop.size == 0:
+            return None
+        ok, encoded = cv2.imencode(".jpg", crop, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+        if not ok:
+            return None
+        import base64
+        return base64.b64encode(encoded.tobytes()).decode("ascii")
 
     def _get_or_create_track(self, bbox: tuple[int, int, int, int]) -> TrackState:
         best_key: str | None = None

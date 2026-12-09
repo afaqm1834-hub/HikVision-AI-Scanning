@@ -109,7 +109,9 @@ python app/main.py
 ## Operational Notes
 
 - Unknown faces are saved under `logs/unknown_faces`.
-- A successful registered-person punch plays `audio/att-sound.mp3` on the scanner machine.
+- Scanner logs are written to `app/logs/<logger>.<YYYY-MM-DD>.log`.
+- Enrollment sync checks the server periodically and rebuilds embeddings only for changed photos or explicitly queued enrollments.
+- A confirmed birthday check-in plays `audio/birthday.mp3` on the scanner machine. The routine clip plays only on the first camera IN that creates attendance. Set it with `audio.success_sound_path` and enable it with `audio.success_sound_enabled`.
 - Audio can be disabled or adjusted under the `audio` section of `app/config.yaml`.
 - Each camera process reconnects after stream failure.
 - The parent process restarts dead camera workers automatically.

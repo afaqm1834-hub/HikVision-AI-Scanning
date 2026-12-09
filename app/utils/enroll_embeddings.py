@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import argparse
-import uuid
 import json
+import logging
 import sys
+import uuid
+from collections.abc import Iterable
 from pathlib import Path
 
 import cv2
@@ -12,7 +14,7 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.recognition import FaceRecognitionEngine
-from app.utils.config import load_config
+from app.utils.config import AppConfig, load_config
 from app.utils.logging_utils import setup_logger
 
 
@@ -51,17 +53,25 @@ def generate_embeddings(
         level=config.logging.level,
     )
 
+    directories = [path for path in Path(input_dir).iterdir() if path.is_dir()]
+    records = collect_embeddings(directories, config, app_dir, logger)
+    write_json_atomically(Path(output), records)
+    logger.info("enrollment_complete output=%s employees=%s", output, len(records))
+    return records
+
+
+def collect_embeddings(employee_dirs: Iterable[Path], config: AppConfig, app_dir: Path, logger: logging.Logger) -> list[dict]:
     engine = FaceRecognitionEngine(
         recognition_config=config.recognition,
         runtime_config=config.runtime,
         employees_path=app_dir / "employees.json",
         logger=logger,
+        load_employees=False,
     )
 
-    input_dir = Path(input_dir)
     records = []
 
-    for employee_dir in sorted(path for path in input_dir.iterdir() if path.is_dir()):
+    for employee_dir in sorted(employee_dirs):
         try:
             employee_id_text, employee_name = employee_dir.name.split("_", 1)
             employee_id = int(employee_id_text)
@@ -116,18 +126,18 @@ def generate_embeddings(
             len(embeddings),
         )
 
-    output_path = Path(output)
+    return records
+
+
+def write_json_atomically(output_path: Path, payload: list | dict) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = output_path.with_name(f".{output_path.name}.{uuid.uuid4().hex}.tmp")
     try:
         with temporary_path.open("w", encoding="utf-8") as handle:
-            json.dump(records, handle, indent=2)
+            json.dump(payload, handle, indent=2)
         temporary_path.replace(output_path)
     finally:
         temporary_path.unlink(missing_ok=True)
-
-    logger.info("enrollment_complete output=%s employees=%s", output_path, len(records))
-    return records
 
 
 def main() -> int:
