@@ -109,7 +109,7 @@ class CameraWorker:
                 time.sleep(self.config.runtime.reconnect_delay_seconds)
 
     def _open_stream(self) -> cv2.VideoCapture | None:
-        self.logger.info("camera_connecting camera_id=%s url=%s", self.camera.id, self.camera.url)
+        self.logger.info("camera_connecting camera_id=%s punch_role=%s", self.camera.id, self.camera.punch_role)
         capture = cv2.VideoCapture(self.camera.url, cv2.CAP_FFMPEG)
         capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         if not capture.isOpened():

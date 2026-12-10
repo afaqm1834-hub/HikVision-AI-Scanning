@@ -20,6 +20,7 @@ class CameraConfig:
     subtype: str | None = None
     use_custom_url: bool = False
     custom_url: str | None = None
+    punch_role: str = "AUTO"
 
 
 @dataclass(frozen=True)
