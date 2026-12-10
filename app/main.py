@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import helpers.date_helper
+import helpers.file_helper
+import helpers.string_helper
+import helpers.validation_helper
+
 import multiprocessing as mp
 import signal
 import sys
@@ -89,8 +94,9 @@ def _fetch_remote_cameras(config, logger) -> list[CameraConfig] | None:
     for item in cameras_payload:
         try:
             cameras.append(CameraConfig(**item))
-        except Exception:
-            logger.exception("invalid_remote_camera_config_item item=%s", item)
+        except TypeError:
+            logger.warning("invalid_remote_camera_config_item")
+            return None
 
     if not cameras:
         return None
@@ -113,6 +119,7 @@ def _camera_signature(cameras: list[CameraConfig]) -> tuple:
             camera.subtype,
             camera.use_custom_url,
             camera.custom_url,
+            camera.punch_role,
         )
         for camera in cameras
     )
